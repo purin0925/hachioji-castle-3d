@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="天正18年（1590年）6月23日、八王子城の戦いを3D地形上で再現する俯瞰デモ。史料と伝承を区別して解説。">
+<meta name="theme-color" content="#05070b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 28 L12 10 L17 17 L22 8 L30 28Z' fill='%23c8a45a'/%3E%3C/svg%3E">
+<title>八王子城 落城 ― 天正十八年六月二十三日｜3D俯瞰デモ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--red:#e24a3b;--blue:#4f8dff;--ink:#f4efe4;--gold:#c8a45a;--glass:rgba(12,14,18,.62)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05070b;overflow:hidden;color:var(--ink);font-family:"Noto Sans JP",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#shade{position:fixed;inset:0;pointer-events:none;background:
+ radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.45) 100%),
+ linear-gradient(to bottom,rgba(0,0,0,.35),transparent 18%,transparent 70%,rgba(0,0,0,.6))}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform,opacity;opacity:0}
+.lbl.unit{--lift:0px;--dx:0px}
+.lbl.unit .plate{transform:translate(calc(-50% + var(--dx)),calc(-100% - 22px - var(--lift)));background:rgba(8,10,14,.74);padding:5px 9px 5px 8px;border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.4);backdrop-filter:blur(2px)}
+.lbl.unit::after{content:"";position:absolute;left:0;top:calc(-22px - var(--lift));width:1px;height:calc(22px + var(--lift));background:rgba(255,255,255,.55)}
+.lbl.unit::before{content:"";position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#fff}
+.lbl .nm{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:15px;letter-spacing:.06em;display:flex;align-items:center;gap:6px}
+.lbl .nm i{display:inline-block;width:9px;height:9px;border-radius:1px}
+.lbl.red .nm i{background:var(--red)}.lbl.blue .nm i{background:var(--blue)}
+.lbl .sb{font-size:11px;color:#d7d2c6;margin-top:2px;letter-spacing:.03em;line-height:1.35}
+.lbl .ft{font-size:11px;color:#ffb3a8;margin-top:2px}
+.lbl.blue .ft{color:#b9d2ff}
+.lbl.place{font-size:12px;letter-spacing:.08em;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8);font-weight:500}
+.lbl.place span{display:inline-block;transform:translate(-50%,calc(-100% - 8px))}
+.lbl.place::before{content:"";position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#f4efe4;box-shadow:0 0 4px #000}
+.lbl.place.water span{color:#bfe3ff;font-style:italic}
+.lbl.place.far span{color:#f1d28a}
+#hud{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));pointer-events:none;max-width:min(360px,62vw)}
+#date{font-family:"Shippori Mincho B1",serif;font-size:13px;letter-spacing:.18em;color:#e8e0cc;opacity:.9}
+#phase{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:26px;letter-spacing:.2em;margin-top:2px}
+#legend{display:flex;gap:12px;margin-top:8px;font-size:11.5px;color:#ddd6c8}
+#legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#forces{margin-top:10px;font-size:11px;color:#ddd6c8;opacity:0;transition:opacity .8s}
+#forces .row{display:flex;align-items:center;gap:8px;margin:4px 0}
+#forces .bar{height:7px;border-radius:2px;transition:width 1.6s cubic-bezier(.2,.7,.2,1)}
+#forces .r .bar{background:var(--red)}#forces .b .bar{background:var(--blue)}
+#forces small{display:block;color:#a9a294;margin-top:3px}
+#disc{margin-top:8px;font-size:10.5px;color:#a9a294;line-height:1.5}
+#compass{position:fixed;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));width:38px;height:38px;border-radius:50%;background:rgba(8,10,14,.55);display:grid;place-items:center;font-size:10px;pointer-events:none}
+#compass div{width:2px;height:26px;background:linear-gradient(var(--red) 50%,#ddd 50%);position:relative}
+#compass div::before{content:"N";position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-weight:700;color:#fff}
+#chapter{position:fixed;right:max(22px,calc(env(safe-area-inset-right) + 10px));top:50%;transform:translateY(-50%);writing-mode:vertical-rl;font-family:"Shippori Mincho B1",serif;pointer-events:none;display:flex;align-items:flex-start;gap:12px;white-space:nowrap;text-shadow:0 2px 12px rgba(0,0,0,.85);opacity:0;transition:opacity 1s}
+#chapter .num{font-size:15px;letter-spacing:.35em;color:var(--gold);font-weight:600}
+#chapter .ttl{font-size:clamp(24px,min(4.6vw,6.2vh),52px);font-weight:800;letter-spacing:.32em;line-height:1}
+#chapter .line{width:1px;height:110px;background:linear-gradient(transparent,rgba(200,164,90,.9),transparent);align-self:center}
+#chapter.anim .ttl{animation:chIn 1.6s cubic-bezier(.2,.7,.2,1)}
+#chapter.anim .num{animation:chIn 1.2s cubic-bezier(.2,.7,.2,1)}
+@keyframes chIn{from{opacity:0;transform:translateY(-24px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+#subs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));width:min(980px,90vw);text-align:center;pointer-events:none}
+#subText{font-family:"Shippori Mincho B1",serif;font-weight:600;font-size:clamp(15px,2.15vw,25px);line-height:1.6;letter-spacing:.06em;text-shadow:0 0 2px #000,0 2px 10px rgba(0,0,0,.95),0 0 22px rgba(0,0,0,.7);transition:opacity .45s,transform .45s}
+#subText.out{opacity:0;transform:translateY(6px)}
+#subNote{margin-top:6px;font-size:clamp(11px,1.3vw,13px);color:#e8d6a8;text-shadow:0 1px 4px #000;min-height:1em;transition:opacity .45s}
+.tag{display:inline-block;font-family:"Noto Sans JP",sans-serif;font-weight:700;font-size:.62em;background:var(--gold);color:#16120a;padding:.12em .5em;border-radius:2px;margin-right:.5em;vertical-align:.22em;letter-spacing:.1em}
+.tag.alt{background:#a8b6c8}
+#card,#endcard{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;opacity:0}
+#card h1{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:clamp(40px,8vw,92px);letter-spacing:.3em;margin:0 0 0 .3em;text-shadow:0 4px 30px rgba(0,0,0,.9)}
+#card p{font-family:"Shippori Mincho B1",serif;letter-spacing:.25em;margin:14px 0 0;font-size:clamp(13px,1.8vw,19px);color:#e9dfc8;text-shadow:0 2px 10px #000}
+#card small{display:block;margin-top:22px;font-size:11px;letter-spacing:.2em;color:#b9b0a0}
+#endcard{background:radial-gradient(ellipse at center,rgba(0,0,0,.25),rgba(0,0,0,.7))}
+#endcard h2{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:clamp(22px,4.4vw,54px);letter-spacing:.2em;margin:0;line-height:1.7;text-shadow:0 4px 30px #000}
+#endcard p{font-size:12px;color:#b9b0a0;letter-spacing:.15em;margin-top:20px}
+#controls{position:fixed;left:0;right:0;bottom:0;padding:10px max(14px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;background:linear-gradient(transparent,rgba(0,0,0,.7));transition:opacity .4s,transform .4s;z-index:5}
+#controls.hide{opacity:0;transform:translateY(12px);pointer-events:none}
+button{font:inherit;color:inherit;background:rgba(255,255,255,.1);border:0;border-radius:6px;cursor:pointer;height:34px;min-width:34px;padding:0 10px;transition:background .2s}
+button:hover{background:rgba(255,255,255,.2)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#play{width:42px;font-size:15px}
+#seekWrap{position:relative;flex:1;height:34px;display:flex;align-items:center;min-width:80px}
+#seek{width:100%;appearance:none;-webkit-appearance:none;background:transparent;height:34px;margin:0;cursor:pointer;position:relative;z-index:2}
+#seek::-webkit-slider-runnable-track{height:4px;background:rgba(255,255,255,.22);border-radius:2px}
+#seek::-moz-range-track{height:4px;background:rgba(255,255,255,.22);border-radius:2px}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--ink);margin-top:-5px}
+#seek::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--ink)}
+#fill{position:absolute;left:0;height:4px;top:15px;background:var(--gold);border-radius:2px;pointer-events:none;z-index:1}
+.tick{position:absolute;top:11px;width:2px;height:12px;background:rgba(255,255,255,.5);pointer-events:none}
+#chaps{display:flex;gap:4px}
+#chaps button{font-family:"Shippori Mincho B1",serif;padding:0 8px;min-width:32px}
+#chaps button.on{background:var(--gold);color:#15110a}
+#time{font-variant-numeric:tabular-nums;font-size:12px;color:#cfc8b8;min-width:74px;text-align:center}
+#speed{min-width:52px}
+#srcBtn{font-size:12px}
+#sources{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:10}
+#sources.on{display:grid}
+#sources .box{width:min(640px,92vw);max-height:82vh;overflow:auto;background:#121418;border-radius:10px;padding:22px 24px;font-size:13px;line-height:1.75;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#sources h3{font-family:"Shippori Mincho B1",serif;margin:0 0 10px;letter-spacing:.12em}
+#sources h4{margin:16px 0 4px;font-size:13px;color:var(--gold)}
+#sources ul{margin:0;padding-left:1.2em}
+#sources a{color:#9cc2ff}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#05070b;z-index:20;font-family:"Shippori Mincho B1",serif;letter-spacing:.3em;transition:opacity .8s}
+#loading.done{opacity:0;pointer-events:none}
+@media (max-width:760px){
+ #chaps button{min-width:26px;padding:0 5px;height:30px}
+ button{height:30px}
+ #time{display:none}
+ #controls{flex-wrap:wrap;gap:6px}
+ #seekWrap{order:-1;flex-basis:100%}
+ #subs{bottom:calc(96px + env(safe-area-inset-bottom))}
+ #phase{font-size:20px}
+ #disc{display:none}
+ .lbl .nm{font-size:12.5px}.lbl .sb,.lbl .ft{font-size:9.5px}
+ .lbl.place{font-size:10.5px}
+ #chapter .line{height:70px}
+ #chapter .num{font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){#chapter.anim .ttl,#chapter.anim .num{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="shade"></div>
+<div id="labels"></div>
+
+<div id="hud">
+  <div id="date">天正十八年六月二十三日</div>
+  <div id="phase">深夜</div>
+  <div id="legend"><span><b style="background:var(--red)"></b>北条方</span><span><b style="background:var(--blue)"></b>豊臣方（北国勢）</span></div>
+  <div id="forces">
+    <div class="row r"><span style="width:62px">北条方</span><div class="bar" id="barR" style="width:0"></div><span>約3,000</span></div>
+    <div class="row b"><span style="width:62px">豊臣方</span><div class="bar" id="barB" style="width:0"></div><span>約15,000</span></div>
+    <small>八王子城攻めの兵数。城方は領民・婦女子を含む（いずれも諸説あり）</small>
+  </div>
+  <div id="disc">地形は記録に基づく概略モデル（高さ強調）。兵の数・隊形・時刻は模式表現です。</div>
+</div>
+<div id="compass"><div id="needle"></div></div>
+
+<div id="chapter"><span class="num" id="chNum"></span><span class="line"></span><span class="ttl" id="chTtl"></span></div>
+
+<div id="subs"><div id="subText"></div><div id="subNote"></div></div>
+
+<div id="card"><div><h1>八王子城 落城</h1><p>天正十八年六月二十三日 ― 1590年7月24日</p><small>史料と伝承にもとづく 3D 再現</small></div></div>
+<div id="endcard"><div><h2>堅城・八王子城は、<br>わずか一日で落ちた。</h2><p>「出典」ボタンから参考資料を確認できます</p></div></div>
+
+<div id="controls">
+  <button id="play" aria-label="再生／一時停止">❚❚</button>
+  <div id="seekWrap"><div id="fill"></div><input id="seek" type="range" min="0" max="214" step="0.1" value="0" aria-label="再生位置"></div>
+  <span id="time">0:00 / 3:34</span>
+  <div id="chaps" role="group" aria-label="章ジャンプ"></div>
+  <button id="speed" aria-label="再生速度">1×</button>
+  <button id="srcBtn">出典</button>
+</div>
+
+<div id="sources" role="dialog" aria-modal="true" aria-label="出典と注記">
+  <div class="box">
+    <h3>出典・注記</h3>
+    <h4>主な参考資料</h4>
+    <ul>
+      <li><a href="https://www.city.hachioji.tokyo.jp/kurashi/kyoiku/005/bunkazaikanrenshisetsu/p005201.html" target="_blank" rel="noopener">八王子市公式HP「八王子城跡」</a> ― 6月23日に前田利家・上杉景勝軍に攻められ落城、氏照は小田原に籠城中、落城が小田原開城の決め手、根小屋・居館・要害の各地区</li>
+      <li><a href="https://ja.wikipedia.org/wiki/%E5%85%AB%E7%8E%8B%E5%AD%90%E5%9F%8E" target="_blank" rel="noopener">Wikipedia「八王子城」</a>（参考文献：八王子市教育委員会パンフレット、前川實『決戦！八王子城』ほか） ― 標高460m・比高約240m、攻め手約1万5千、城方約3,000（領民含む・諸説）、大手（元八王子）と搦手（下恩方）の二方向、夜の濃霧、日暮れまでに陥落、横地監物・中山勘解由・狩野一庵・近藤出羽守、曲輪の配置、婦女子の自刃と御主殿の滝・城山川の伝承</li>
+      <li><a href="https://ja.wikipedia.org/wiki/%E5%B0%8F%E7%94%B0%E5%8E%9F%E5%BE%81%E4%BC%90" target="_blank" rel="noopener">Wikipedia「小田原征伐」</a> ― 北国勢（前田・上杉・真田ら）の動員数（諸説あり）</li>
+      <li><a href="https://www.hachioji-kotsu.co.jp/wp-content/uploads/2021/04/%E5%85%AB%E7%8E%8B%E5%AD%90%E5%9F%8E%E8%B7%A1%E6%95%A3%E7%AD%96%E3%83%9E%E3%83%83%E3%83%97.pdf" target="_blank" rel="noopener">八王子城跡散策マップ</a> ― 小宮曲輪は狩野一庵が守備したといわれ、上杉軍に攻められその陥落が山頂の曲輪が次々と破られる引き金になった</li>
+      <li><a href="https://sirotabi.com/2875/" target="_blank" rel="noopener">城旅「八王子城の解説」</a> ― 降伏勧告の使者、午前2時頃の攻撃開始、平井無辺の道案内（いずれも後世の記録・伝承として扱った）</li>
+      <li><a href="https://senjp.com/hachi2/" target="_blank" rel="noopener">戦国武将列伝「八王子城落城の悲劇」</a> ― 城方討死者の名（近藤・中山・狩野ほか）</li>
+    </ul>
+    <h4>表示の約束ごと</h4>
+    <ul>
+      <li><span class="tag">伝承</span>…伝承・後世の記録による内容。<span class="tag alt">一説</span>…複数の説がある内容。</li>
+      <li>兵の人形1体はおよそ数人分の模式表現です。部隊の分け方（特に前田・上杉の大手／搦手の割り振り、真田・直江らの配置）には諸説あります。</li>
+      <li>動員数（前田1万8千・上杉1万・真田3千）は小田原征伐全体での北国勢の数で、八王子城攻めの実数ではありません。</li>
+      <li>時刻・各曲輪が落ちた順番・霧の晴れ方は、史料の記述（夜の濃霧・日暮れまでに陥落）をもとにした推定・演出を含みます。</li>
+      <li>地形は実測標高データではありません。標高・比高、曲輪の位置関係、北浅川・南浅川・城山川の流路の記述をもとにした概略モデルで、高さを約1.5倍に強調しています。</li>
+    </ul>
+    <p style="text-align:right;margin:16px 0 0"><button id="srcClose">閉じる</button></p>
+  </div>
+</div>
+<div id="loading">地形を生成しています…</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================== 基本ユーティリティ ============================== */
+const $ = s => document.querySelector(s);
+const IS_MOBILE = matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function hash2(i, j) { let h = (Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vnoise(x, y, P = 0) {
+  let xi = Math.floor(x), yi = Math.floor(y); const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  let x1 = xi + 1, y1 = yi + 1;
+  if (P) { xi = ((xi % P) + P) % P; yi = ((yi % P) + P) % P; x1 = ((x1 % P) + P) % P; y1 = ((y1 % P) + P) % P; }
+  const a = hash2(xi, yi), b = hash2(x1, yi), c = hash2(xi, y1), d = hash2(x1, y1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, o = 5) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f + i * 17.3, y * f - i * 9.1); n += a; a *= .5; f *= 2.03; } return s / n; }
+function smax(a, b, k) { const m = Math.max(a, b); return m + k * Math.log(Math.exp((a - m) / k) + Math.exp((b - m) / k)); }
+// キーフレーム補間 [[t,v],...]（区間ごとにスムーズ）
+function KF(arr, t) {
+  if (t <= arr[0][0]) return arr[0][1];
+  for (let i = 0; i < arr.length - 1; i++) { const a = arr[i], b = arr[i + 1]; if (t < b[0]) { const u = (t - a[0]) / (b[0] - a[0]); const s = u * u * (3 - 2 * u); return a[1] + (b[1] - a[1]) * s; } }
+  return arr[arr.length - 1][1];
+}
+
+/* ============================== 地形モデル（単位：m） ==============================
+  座標：本丸（城山山頂, 標高460m）を原点に、e=東(+)、n=北(+)。
+  記述の出典：標高460m・比高約240m、山頂に本丸、東に松木曲輪・八王子神社、西に小宮曲輪、
+  西の尾根に詰城（伝大天守）と大堀切、南東麓の城山川沿いに御主殿と曳橋、南の尾根に太鼓曲輪、
+  縄張りは北浅川と南浅川に囲まれる（Wikipedia「八王子城」）。位置関係を模式化した概略モデル。 */
+const E0 = -1700, E1 = 2300, N0 = -2000, N1 = 2000, SPAN = 4000;
+const GN = IS_MOBILE ? 200 : 300, GSTEP = SPAN / GN;
+const VS = 1.5, H0 = 150; // 高さ強調・基準
+const yOf = h => (h - H0) / 10 * VS;
+
+const RIDGES = [
+  { w: 200, pts: [[-1700, -100, 620], [-1100, -60, 540], [-700, -30, 470], [-480, -20, 445], [-250, 0, 440], [0, 0, 462], [100, -55, 440], [230, -65, 402], [520, -130, 330], [800, -220, 268], [1150, -280, 215]] }, // 主尾根（詰城〜本丸〜金子丸）
+  { w: 110, pts: [[60, -40, 445], [330, -230, 352], [520, -340, 268]] },               // 山王台・殿の道の支尾根
+  { w: 190, pts: [[-700, -720, 520], [0, -680, 430], [500, -640, 350], [800, -620, 315], [1200, -660, 260], [1700, -720, 205]] }, // 太鼓曲輪の尾根
+  { w: 190, pts: [[-110, 70, 436], [-180, 350, 392], [-250, 700, 320], [-280, 1050, 240]] }, // 搦手側の北尾根
+  { w: 330, pts: [[-1700, 900, 700], [-1000, 650, 560], [-600, 350, 470], [-300, 150, 430]] },
+  { w: 320, pts: [[-1700, -1400, 700], [-600, -1350, 560], [600, -1350, 420], [1700, -1400, 260]] },
+];
+const RIVERS = [
+  { name: '北浅川', w: 160, cw: 14, pts: [[-1700, 1450, 235], [-900, 1380, 215], [-200, 1300, 198], [600, 1150, 185], [1300, 850, 175], [2300, 400, 165]] },
+  { name: '南浅川', w: 170, cw: 14, pts: [[-1700, -1750, 240], [-500, -1700, 215], [700, -1600, 195], [1600, -1350, 180], [2300, -1100, 170]] },
+  { name: '城山川', w: 55, cw: 6, pts: [[-300, -480, 300], [100, -450, 262], [400, -440, 240], [560, -432, 228], [620, -426, 224], [900, -470, 212], [1300, -520, 196], [1800, -640, 182], [2300, -850, 172]] },
+];
+const KURUWA = [
+  { e: 0, n: 0, r: 22, h: 460 }, { e: 55, n: -15, r: 16, h: 447 }, { e: 100, n: -55, r: 25, h: 440 }, { e: -110, n: 70, r: 25, h: 436 },
+  { e: -480, n: -20, r: 25, h: 445 }, { e: 230, n: -65, r: 18, h: 402 }, { e: 520, n: -130, r: 22, h: 330 }, { e: 330, n: -230, r: 18, h: 352 },
+  { e: 560, n: -370, r: 55, h: 248 }, { e: 720, n: -340, r: 30, h: 242 }, { e: 960, n: -340, r: 30, h: 228 }, { e: 800, n: -620, r: 25, h: 315 },
+];
+
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  let t = L > 0 ? ((px - ax) * dx + (py - ay) * dy) / L : 0; t = clamp(t, 0, 1);
+  const qx = ax + dx * t - px, qy = ay + dy * t - py; return [Math.sqrt(qx * qx + qy * qy), t];
+}
+function polyNearest(p, e, n) {
+  let best = 1e9, bh = 0;
+  for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; const r = segDist(e, n, a[0], a[1], b[0], b[1]); if (r[0] < best) { best = r[0]; bh = a[2] + (b[2] - a[2]) * r[1]; } }
+  return [best, bh];
+}
+function heightRaw(e, n) {
+  const base = 182 + 22 * fbm(e / 900 + 3.1, n / 900 + 7.7, 3);
+  let h = base;
+  for (const r of RIDGES) { const q = polyNearest(r.pts, e, n); const f = Math.exp(-Math.pow(q[0] / r.w, 1.5)); h = smax(h, base + (q[1] - base) * f, 22); }
+  const mtn = 1 - smoothstep(600, 1700, e + 380 * (fbm(e / 800 + 1.3, n / 800 + 2.1, 2) - .5));
+  const core = .35 + .65 * smoothstep(120, 650, Math.hypot(e, n + 50));
+  h += mtn * core * (fbm(e / 380 + 5.2, n / 380 + 9.1, 5) - .5) * 110;
+  const rg = 1 - Math.abs(2 * fbm(e / 300 + 21, n / 300 + 13, 4) - 1);
+  h -= mtn * core * 38 * rg * rg * rg;
+  h += (1 - mtn) * (fbm(e / 150, n / 150, 3) - .5) * 6;
+  for (const rv of RIVERS) { const q = polyNearest(rv.pts, e, n); const f = Math.exp(-Math.pow(q[0] / rv.w, 2)); const bed = q[1] - (q[0] < rv.cw ? 2 : 0); h += (Math.min(h, bed) - h) * f; }
+  const ed = Math.min(e - E0, E1 - e, n - N0, N1 - n); h = lerp(195, h, smoothstep(0, 350, ed));
+  return h;
+}
+const HM = new Float32Array((GN + 1) * (GN + 1));
+function buildHeights() {
+  for (let iy = 0; iy <= GN; iy++) { const n = N1 - iy * GSTEP; for (let ix = 0; ix <= GN; ix++) HM[iy * (GN + 1) + ix] = heightRaw(E0 + ix * GSTEP, n); }
+  // 曲輪の平場（削平地）
+  for (const k of KURUWA) {
+    const R = k.r * 1.9, ix0 = Math.floor((k.e - R - E0) / GSTEP), ix1 = Math.ceil((k.e + R - E0) / GSTEP), iy0 = Math.floor((N1 - k.n - R) / GSTEP), iy1 = Math.ceil((N1 - k.n + R) / GSTEP);
+    for (let iy = Math.max(0, iy0); iy <= Math.min(GN, iy1); iy++) for (let ix = Math.max(0, ix0); ix <= Math.min(GN, ix1); ix++) {
+      const d = Math.hypot(E0 + ix * GSTEP - k.e, N1 - iy * GSTEP - k.n); const f = smoothstep(R, k.r * .9, d); const i = iy * (GN + 1) + ix; HM[i] = lerp(HM[i], k.h, f);
+    }
+  }
+  // 詰城西の大堀切
+  for (let iy = 0; iy <= GN; iy++) for (let ix = 0; ix <= GN; ix++) {
+    const e = E0 + ix * GSTEP, n = N1 - iy * GSTEP; const f = smoothstep(30, 0, Math.abs(e + 565)) * smoothstep(130, 50, Math.abs(n + 20)); if (f > 0) HM[iy * (GN + 1) + ix] -= 28 * f;
+  }
+}
+function heightAtM(e, n) {
+  const fx = clamp((e - E0) / GSTEP, 0, GN - 1e-4), fy = clamp((N1 - n) / GSTEP, 0, GN - 1e-4);
+  const ix = fx | 0, iy = fy | 0, u = fx - ix, v = fy - iy, W = GN + 1, i = iy * W + ix;
+  return (HM[i] * (1 - u) + HM[i + 1] * u) * (1 - v) + (HM[i + W] * (1 - u) + HM[i + W + 1] * u) * v;
+}
+const ground = (x, z) => yOf(heightAtM(x * 10, -z * 10));
+const W3 = (e, n, lift = 0) => new THREE.Vector3(e / 10, yOf(heightAtM(e, n)) + lift, -n / 10);
+
+/* ============================== 経路 ============================== */
+function chaikin(pts, it) { for (let k = 0; k < it; k++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; o.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } o.push(pts[pts.length - 1]); pts = o; } return pts; }
+class Path {
+  constructor(ptsM, step = 1, smooth = 2) {
+    let raw = ptsM.map(p => [p[0] / 10, -p[1] / 10]); if (raw.length > 2) raw = chaikin(raw, smooth);
+    this.step = step; const out = [raw[0].slice()]; let carry = 0;
+    for (let i = 0; i < raw.length - 1; i++) {
+      const a = raw[i], b = raw[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue;
+      let d = step - carry; while (d <= L) { out.push([a[0] + (b[0] - a[0]) * d / L, a[1] + (b[1] - a[1]) * d / L]); d += step; } carry = L - (d - step);
+    }
+    out.push(raw[raw.length - 1].slice()); this.p = out; this.len = (out.length - 1) * step;
+  }
+  at(d, o) {
+    const p = this.p, f = clamp(d / this.step, 0, p.length - 1.0001), i = f | 0, u = f - i, a = p[i], b = p[i + 1];
+    o.x = a[0] + (b[0] - a[0]) * u; o.z = a[1] + (b[1] - a[1]) * u; let dx = b[0] - a[0], dz = b[1] - a[1]; const L = Math.hypot(dx, dz) || 1; o.dx = dx / L; o.dz = dz / L; return o;
+  }
+}
+const PATH = {
+  ote:   [[2300, -330], [1900, -430], [1550, -480], [1300, -510], [1100, -470], [950, -440], [800, -460], [660, -452], [620, -428], [585, -398], [560, -372]], // 大手道→曳橋→御主殿
+  kaneko:[[2300, -150], [1800, -250], [1400, -300], [1150, -290], [950, -250], [800, -220], [650, -170], [520, -130], [380, -95], [230, -65], [100, -55], [20, -10]], // 金子丸→柵門台→松木→本丸
+  sanada:[[2300, -560], [1900, -560], [1500, -560], [1250, -540], [1100, -490], [950, -460], [800, -470]],
+  karame:[[-350, 2000], [-250, 1600], [-150, 1320], [-320, 1150], [-380, 850], [-330, 550], [-250, 330], [-170, 160], [-110, 70], [-20, 10]], // 搦手（下恩方）→北の尾根→小宮曲輪
+  ridgeN:[[250, 2000], [150, 1550], [0, 1300], [-200, 1000], [-250, 700], [-190, 380], [-150, 240]],
+  escape:[[0, 0], [-250, 0], [-480, -20], [-800, -40], [-1200, -80], [-1650, -120]], // 横地監物 檜原方面へ（諸説）
+};
+
+/* ============================== タイムライン定義 ============================== */
+const T_END = 214;
+const CHAPTERS = [
+  { t: 0, num: '第一章', ttl: '霧の城山' }, { t: 37, num: '第二章', ttl: '大軍、迫る' }, { t: 69, num: '第三章', ttl: '総攻撃' },
+  { t: 105, num: '第四章', ttl: '御主殿、陥落' }, { t: 133, num: '第五章', ttl: '本丸への道' }, { t: 167, num: '第六章', ttl: '落城' },
+];
+const KANJI = ['一', '二', '三', '四', '五', '六'];
+const SUBS = [
+  { t: 7.5, s: '天正十八年（1590年）六月二十三日。武蔵国、深沢山――現在の城山。' },
+  { t: 14.5, s: '標高460m、比高およそ240m。北条氏照が築いた関東屈指の山城、八王子城。' },
+  { t: 21.5, s: '山頂の本丸を中心に曲輪が連なり、麓の城山川沿いには城主の館・御主殿が構えられていた。' },
+  { t: 28.5, s: 'だが城主・氏照は小田原城に籠城中で不在。守るのは城代・横地監物らと、領民を含むおよそ3,000人。', n: '※城方の人数は諸説あり' },
+  { t: 38, s: '小田原征伐の一環として、前田利家・上杉景勝・真田昌幸らの北国勢が八王子に迫る。' },
+  { t: 45.5, s: '八王子城攻めの軍勢は、およそ1万5千。城方の5倍にあたる。', n: '※兵数は諸説あり' },
+  { t: 53, s: '主力は東の大手口（元八王子）と、北の搦手（下恩方）の二方向から城をうかがった。', n: '※部隊の割り振りには諸説あり' },
+  { t: 61, s: '【伝承】前夜、降伏を促す使者が送られたが、城方は応じなかったと伝わる。' },
+  { t: 70, s: '夜の濃霧のなか、寄せ手は二方向から一斉に攻めかかった。', n: '【一説】攻撃開始は午前2時頃ともいわれる' },
+  { t: 78, s: '大手では麓の山下曲輪をめぐって激戦となり、守将・近藤出羽守は討死した。', n: '※近藤の守備位置は伝承による' },
+  { t: 87, s: '前田勢は城山川沿いの大手道を押し上がり、曳橋・御主殿へと迫る。' },
+  { t: 95.5, s: '搦手では上杉勢が北の尾根道を登り、山頂部の背後へ回り込んだ。', n: '【伝承】城方の平井無辺が道案内をしたとも伝わる' },
+  { t: 105.5, s: '城主の館、御主殿に火の手が上がる。', n: '※各曲輪が落ちた順序・時刻は推定を含む' },
+  { t: 112.5, s: '両軍に多数の死傷者を出す、戦国の城攻めでも屈指の激戦となった。' },
+  { t: 120, s: '【伝承】氏照の正室・比左をはじめ城内の婦女子は自刃し、あるいは御主殿の滝に身を投げたという。', n: '※諸説あり' },
+  { t: 133.5, s: '寄せ手は尾根を伝い、山頂の要害部へ迫る。' },
+  { t: 140.5, s: '三の丸・小宮曲輪を守る狩野一庵は、搦手の隠し道から背後を突かれた。', n: '【伝承】棚沢道からの奇襲とされる' },
+  { t: 148.5, s: '小宮曲輪の陥落を引き金に、山頂の曲輪は次々と破られていく。', n: '出典：八王子城跡散策マップ' },
+  { t: 156, s: '中の丸・松木曲輪では中山勘解由家範が前田勢を相手に奮戦したが、多勢に無勢であった。' },
+  { t: 167.5, s: '日暮れまでに、八王子城は陥落した。' },
+  { t: 174.5, s: '城代・横地監物は落城前に城を出て檜原方面へ向かい、その途中で自害したという。', n: '※諸説あり' },
+  { t: 181.5, s: '【伝承】城山川の水は三日三晩、血で赤く染まったと語り継がれる。' },
+  { t: 188.5, s: '八王子城の落城は、籠城を続ける小田原城の開城を決定づけた。', n: '出典：八王子市公式HP' },
+  { t: 196.5, s: '' },
+];
+const PHASES = [[0, '深夜'], [69, '未明'], [95, '夜明け'], [118, '朝'], [140, '昼'], [160, '昼過ぎ'], [167, '夕刻']];
+
+/* 部隊：北条＝赤、豊臣＝青。兵1体≈数人の模式表現 */
+const UNITS = [
+  // ---- 北条方（固定配置） ----
+  { team: 'red', name: '横地監物', sub: '城代・本丸', fate: '城を脱出（諸説）', n: 60, at: [0, 0], path: 'escape', frac: [[0, 0], [158, 0], [180, 1]], alive: [[0, 1], [150, 1], [158, .3], [181, .3], [186, 0]], R: 3.4 },
+  { team: 'red', name: '中山勘解由家範', sub: '松木曲輪（中の丸）', fate: '討死', n: 70, at: [100, -55], alive: [[0, 1], [150, 1], [161, 0]], R: 3.6 },
+  { team: 'red', name: '狩野一庵', sub: '小宮曲輪（三の丸）', fate: '討死', n: 60, at: [-110, 70], alive: [[0, 1], [140, 1], [150, 0]], R: 3.4 },
+  { team: 'red', name: '近藤出羽守', sub: '山下曲輪（伝）', fate: '討死', n: 60, at: [960, -340], alive: [[0, 1], [79, 1], [95, 0]], R: 4 },
+  { team: 'red', name: '金子家重', sub: '金子丸（伝）', fate: '陥落', n: 40, at: [520, -130], alive: [[0, 1], [136, 1], [146, 0]], R: 3 },
+  { team: 'red', name: '御主殿の人々', sub: '婦女子・領民を含む', fate: '陥落', n: 130, at: [560, -372], alive: [[0, 1], [110, 1], [130, 0]], R: 5.6, civ: true },
+  // ---- 豊臣方（北国勢） ----
+  { team: 'blue', name: '前田利家', sub: '大手（東）より／動員 約1万8千※', fate: '', n: 700, W: 7, sp: 1, path: 'ote', show: 37,
+    frac: [[37, 0], [62, .36], [72, .36], [84, .62], [96, .78], [104, .9], [114, 1]], blob: [[37, 0], [60, 0], [66, .7], [72, .7], [76, .1], [104, .15], [112, 1]], alive: [[0, 1], [80, 1], [116, .88]] },
+  { team: 'blue', name: '前田勢', sub: '金子丸方面へ（経路は推定）', fate: '', n: 380, W: 5, sp: 1, path: 'kaneko', show: 39,
+    frac: [[39, 0], [64, .28], [72, .28], [104, .55], [130, .7], [141, .78], [146, .8], [158, .95], [166, 1]], blob: [[39, 0], [62, 0], [68, .7], [72, .7], [75, .1], [102, .2], [106, .75], [133, .75], [136, .1], [162, .1], [168, 1]], alive: [[0, 1], [140, 1], [165, .9]] },
+  { team: 'blue', name: '真田昌幸', sub: '大手方面（諸説）／動員 約3千※', fate: '', n: 260, W: 5, sp: 1, path: 'sanada', show: 40,
+    frac: [[40, 0], [64, .3], [80, .3], [100, .85], [110, 1]], blob: [[40, 0], [62, 0], [67, .7], [80, .7], [84, .1], [104, .2], [110, 1]], alive: [[0, 1]] },
+  { team: 'blue', name: '上杉景勝', sub: '搦手（北）より／動員 約1万※', fate: '', n: 600, W: 6, sp: 1, path: 'karame', show: 38,
+    frac: [[38, 0], [63, .3], [72, .3], [104, .82], [138, .82], [150, .95], [164, 1]], blob: [[38, 0], [60, 0], [66, .7], [72, .7], [76, .1], [100, .2], [106, .8], [137, .8], [140, .15], [160, .2], [166, 1]], alive: [[0, 1], [95, 1], [152, .9]] },
+  { team: 'blue', name: '上杉勢', sub: '北の尾根より（直江兼続らとも・推定）', fate: '', n: 320, W: 5, sp: 1, path: 'ridgeN', show: 40,
+    frac: [[40, 0], [64, .4], [74, .4], [104, 1]], blob: [[40, 0], [62, 0], [67, .7], [74, .7], [77, .1], [100, .2], [106, 1]], alive: [[0, 1]] },
+];
+const ARROWS = [
+  { path: 'ote', color: 0x5b95ff, hw: 3.4, prog: [[40, 0], [62, .42], [72, .42], [96, .85], [106, 1]], op: [[38, 0], [41, .8], [126, .8], [134, 0]] },
+  { path: 'sanada', color: 0x5b95ff, hw: 2.6, prog: [[42, 0], [64, .35], [80, .35], [100, 1]], op: [[40, 0], [43, .7], [118, .7], [126, 0]] },
+  { path: 'kaneko', color: 0x5b95ff, hw: 2.8, prog: [[42, 0], [64, .32], [72, .32], [104, .6], [130, .74], [160, 1]], op: [[40, 0], [43, .8], [168, .8], [176, 0]] },
+  { path: 'karame', color: 0x5b95ff, hw: 3.2, prog: [[44, 0], [64, .33], [72, .33], [104, .85], [136, .85], [152, 1]], op: [[42, 0], [45, .8], [168, .8], [176, 0]] },
+  { path: 'ridgeN', color: 0x5b95ff, hw: 2.6, prog: [[46, 0], [66, .42], [75, .42], [104, 1]], op: [[44, 0], [47, .7], [140, .7], [148, 0]] },
+  { path: 'escape', color: 0xff5544, hw: 2.2, prog: [[159, 0], [180, 1]], op: [[157, 0], [160, .8], [190, .8], [196, 0]] },
+];
+const PLACES = [
+  { nm: '本丸', e: 0, n: 0, w: [[7, 37], [133, 197]] }, { nm: '御主殿', e: 560, n: -372, w: [[7, 37], [100, 133], [167, 197]] },
+  { nm: '城山川', e: 1000, n: -490, c: 'water', w: [[7, 37], [62, 69], [176, 197]] }, { nm: '北浅川', e: 400, n: 1200, c: 'water', w: [[7, 69]] }, { nm: '南浅川', e: 300, n: -1630, c: 'water', w: [[7, 37]] },
+  { nm: '松木曲輪', e: 100, n: -55, w: [[17, 30], [150, 167]] }, { nm: '小宮曲輪', e: -110, n: 70, w: [[17, 30], [138, 167]] }, { nm: '八王子神社', e: 55, n: -15, w: [[17, 30]] },
+  { nm: '詰城（伝大天守）', e: -480, n: -20, w: [[17, 30], [174, 197]] }, { nm: '柵門台', e: 230, n: -65, w: [[19, 32], [145, 160]] },
+  { nm: '金子丸', e: 520, n: -130, w: [[26, 37], [133, 150]] }, { nm: '山王台', e: 330, n: -230, w: [[26, 37]] }, { nm: '曳橋', e: 620, n: -426, w: [[26, 37], [86, 120]] },
+  { nm: '太鼓曲輪', e: 800, n: -620, w: [[26, 37]] }, { nm: 'アシダ曲輪', e: 720, n: -340, w: [[26, 37]] },
+  { nm: '大手口（元八王子）', e: 1450, n: -500, w: [[45, 90]] }, { nm: '根小屋（城下）', e: 1200, n: -420, w: [[45, 69]] }, { nm: '山下曲輪', e: 960, n: -340, w: [[74, 98]] },
+  { nm: '搦手口（下恩方）', e: -150, n: 1320, w: [[45, 80]] }, { nm: '棚沢道（伝承）', e: -330, n: 600, w: [[94, 108], [138, 148]] },
+  { nm: '御主殿の滝', e: 500, n: -440, c: 'water', w: [[116, 133]] },
+  { nm: '↓ 小田原城へ 約45km（直線）　城主・北条氏照は籠城中', e: 150, n: -1500, c: 'far', w: [[28, 37]] },
+];
+// カメラ：注視点(e,n)[m]、距離・方位角(0=南から北を見る)・仰角
+const CAM = [
+  [0, 300, -100, 430, 20, 40], [7, 220, -100, 330, 24, 34], [18, 20, -10, 130, 50, 30], [28, 320, -260, 150, 118, 28],
+  [37, 450, 50, 380, 140, 46], [52, 600, 420, 500, 158, 52], [66, 700, -300, 270, 112, 36], [78, 1000, -410, 115, 82, 28],
+  [90, 660, -420, 100, 126, 30], [100, -230, 520, 170, 196, 32], [108, 560, -380, 110, 150, 32], [122, 560, -380, 78, 214, 26],
+  [133, 380, -200, 210, 200, 38], [145, -90, 60, 115, 214, 33], [157, 70, -35, 100, 128, 32], [167, 0, 0, 150, 76, 30],
+  [182, 300, -150, 300, 32, 30], [197, 250, -100, 420, 12, 26], [214, 250, -100, 470, 0, 24],
+];
+// 銃撃の煙（発生源）
+const SMOKE = [
+  { e: 980, n: -390, t0: 76, t1: 96, r: 26 }, { e: 640, n: -432, t0: 90, t1: 112, r: 30 }, { e: 560, n: -372, t0: 104, t1: 122, r: 22 },
+  { e: -170, n: 170, t0: 98, t1: 107, r: 22 }, { e: -110, n: 70, t0: 139, t1: 150, r: 26 }, { e: 520, n: -130, t0: 136, t1: 146, r: 20 },
+  { e: 100, n: -55, t0: 149, t1: 161, r: 30 }, { e: 0, n: 0, t0: 156, t1: 166, r: 24 },
+];
+// 火の手
+const FIRES = [
+  { e: 1150, n: -470, t0: 86, s: 1 }, { e: 1320, n: -505, t0: 90, s: .8 }, { e: 960, n: -340, t0: 94, s: .9 },
+  { e: 560, n: -372, t0: 107, s: 2.1 }, { e: 535, n: -355, t0: 111, s: 1.5 }, { e: 520, n: -130, t0: 145, s: .8 },
+  { e: -110, n: 70, t0: 150, s: .9 }, { e: 100, n: -55, t0: 160, s: 1.1 }, { e: 0, n: 0, t0: 165, s: 1.3 },
+];
+const fireLevel = (f, t) => smoothstep(f.t0, f.t0 + 5, t) * (1 - .45 * smoothstep(f.t0 + 25, f.t0 + 45, t));
+
+/* 環境（時刻・霧） */
+const ENV_T = [0, 69, 92, 108, 125, 160, 178, 197, 214];
+const ENV = {
+  skyTop: [0x070d1c, 0x0a1226, 0x1b2c52, 0x3d6aa3, 0x5a8cc4, 0x5283bb, 0x3a4a78, 0x1c2344, 0x161b36],
+  skyHor: [0x243150, 0x26324e, 0x8a6a74, 0xe7b48a, 0xd8e2ea, 0xd9e1e6, 0xf0a060, 0xc0603c, 0x8a3c2c],
+  fog:    [0x253047, 0x27324a, 0x6b6470, 0xb9b4ac, 0xbfcad3, 0xc4ccd2, 0xc89878, 0x7a4a3c, 0x4a2c26],
+  fogD:   [.0029, .0031, .0031, .0021, .0013, .0012, .0016, .0019, .0021],
+  hemiI:  [1.55, 1.55, 1.25, 1.6, 1.8, 1.8, 1.5, 1.15, .95],
+  hemiC:  [0x6a7ca6, 0x6a7ca6, 0x9a8aa0, 0xe8d6c0, 0xdfe8f0, 0xdfe8f0, 0xf0c4a0, 0xc08870, 0x8a6a70],
+  dirI:   [.85, .85, 1.0, 2.2, 2.6, 2.6, 2.0, 1.3, .85],
+  dirC:   [0x8fa6d8, 0x8fa6d8, 0xffa070, 0xffd2a8, 0xfff4e6, 0xfff4e6, 0xffb070, 0xff7a40, 0xff6a3a],
+  sun:    [[.2, .9, .4], [.2, .9, .4], [.95, .12, .25], [.8, .45, .3], [.3, .9, .35], [-.2, .9, .3], [-.8, .35, .2], [-.95, .12, .1], [-.95, .05, .1]],
+  mistOp: [.78, .8, .7, .35, .08, .03, .03, .05, .06],
+  mistC:  [0x7c879c, 0x7c879c, 0xb2a4a8, 0xf2e9e0, 0xffffff, 0xffffff, 0xf3d2b8, 0xb88070, 0x806058],
+};
+const _ca = new THREE.Color(), _cb = new THREE.Color();
+function envAt(t) {
+  let i = 0; while (i < ENV_T.length - 2 && t >= ENV_T[i + 1]) i++;
+  let u = clamp((t - ENV_T[i]) / (ENV_T[i + 1] - ENV_T[i]), 0, 1); u = u * u * (3 - 2 * u);
+  const o = {};
+  for (const k in ENV) {
+    const a = ENV[k][i], b = ENV[k][i + 1];
+    if (Array.isArray(a)) o[k] = [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+    else if (k === 'fogD' || k.endsWith('I') || k === 'mistOp') o[k] = lerp(a, b, u);
+    else o[k] = new THREE.Color().lerpColors(_ca.setHex(a), _cb.setHex(b), u);
+  }
+  return o;
+}
+
+/* ============================== レンダラ・シーン ============================== */
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, IS_MOBILE ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight, false);
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x1a2232, .0036);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .5, 4200);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x2a3020, 1); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1); scene.add(sun); scene.add(sun.target);
+
+// 空
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) } },
+  vertexShader: `varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `varying vec3 vD;uniform vec3 uTop,uHor,uSunCol,uSunDir;void main(){float h=clamp(vD.y,0.,1.);vec3 c=mix(uHor,uTop,pow(h,.5));float s=max(dot(normalize(vD),normalize(uSunDir)),0.);c+=uSunCol*(pow(s,80.)*.9+pow(s,6.)*.22)*step(0.,uSunDir.y+.05);if(vD.y<0.)c=uHor*.85;gl_FragColor=vec4(c,1.);}`,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 16), skyMat); sky.renderOrder = -10; scene.add(sky);
+
+let terrain, mistLayers = [], riverMeshes = [], soldiers = {}, arrows = [], buildings = [], town, fireLights = [], outer;
+
+function buildTerrain() {
+  const geo = new THREE.PlaneGeometry(SPAN / 10, SPAN / 10, GN, GN); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setY(i, yOf(HM[i]));
+  geo.computeVertexNormals();
+  const tex = new THREE.CanvasTexture(makeSatTexture()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
+  terrain.position.x = (E0 + SPAN / 2) / 10; scene.add(terrain);
+  outer = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x3a4b30 }));
+  outer.position.set(30, yOf(193.5), 0); scene.add(outer);
+}
+
+/* 衛星写真風テクスチャ：高さ・傾斜から森林／田畑を塗り分け、陰影を焼き込む */
+function makeSatTexture() {
+  const TS = IS_MOBILE ? 1024 : 1536, cv = document.createElement('canvas'); cv.width = cv.height = TS;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(TS, TS), D = img.data;
+  const L = [-.55, .6, .58], ll = Math.hypot(...L); L[0] /= ll; L[1] /= ll; L[2] /= ll;
+  const ca = Math.cos(.35), sa = Math.sin(.35);
+  for (let py = 0; py < TS; py++) {
+    const n = N1 - (py + .5) / TS * SPAN;
+    for (let px = 0; px < TS; px++) {
+      const e = E0 + (px + .5) / TS * SPAN;
+      const h = heightAtM(e, n);
+      const hx = (heightAtM(e + GSTEP, n) - heightAtM(e - GSTEP, n)) / (2 * GSTEP), hy = (heightAtM(e, n + GSTEP) - heightAtM(e, n - GSTEP)) / (2 * GSTEP);
+      const slope = Math.hypot(hx, hy);
+      let nx = -hx * VS, ny = -hy * VS, nz = 1; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+      const shade = clamp(nx * L[0] + ny * L[1] + nz * L[2], 0, 1);
+      // 森
+      const tone = fbm(e / 340, n / 340, 2), sp = hash2(px >> 1, py >> 1), sp2 = hash2(px, py);
+      let r = lerp(28, 66, tone), g = lerp(44, 88, tone), b = lerp(26, 48, tone);
+      const k = .74 + .4 * sp + .12 * sp2; r *= k; g *= k; b *= k;
+      if (slope > .75) { const q = smoothstep(.75, 1.3, slope) * .45; r = lerp(r, 112, q); g = lerp(g, 100, q); b = lerp(b, 80, q); }
+      // 田畑（盆地・谷底）
+      const mt = 1 - smoothstep(650, 1450, e);
+      const m1 = (1 - mt) * smoothstep(.16, .06, slope) * smoothstep(236, 214, h);
+      const m2 = smoothstep(.09, .035, slope) * smoothstep(214, 200, h);
+      const fm = clamp(Math.max(m1, m2) * 1.4, 0, 1);
+      if (fm > .01) {
+        const u = (e * ca + n * sa) / 70, v = (-e * sa + n * ca) / 38, cell = hash2(Math.floor(u) + 999, Math.floor(v) - 77);
+        let fr, fg, fb;
+        if (cell < .5) { fr = 96; fg = 132; fb = 62; } else if (cell < .72) { fr = 72; fg = 112; fb = 56; } else if (cell < .88) { fr = 150; fg = 142; fb = 94; } else { fr = 126; fg = 112; fb = 84; }
+        const fu = u - Math.floor(u), fv = v - Math.floor(v);
+        if (fu < .05 || fv < .07) { fr = 140; fg = 132; fb = 102; }
+        const j = .9 + .2 * sp2; fr *= j; fg *= j; fb *= j;
+        r = lerp(r, fr, fm); g = lerp(g, fg, fm); b = lerp(b, fb, fm);
+      }
+      const s = .52 + .72 * shade;
+      const i4 = (py * TS + px) * 4;
+      D[i4] = clamp(r * s + 6, 0, 255); D[i4 + 1] = clamp(g * s + 8, 0, 255); D[i4 + 2] = clamp(b * s + 12, 0, 255); D[i4 + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const P = (e, n) => [(e - E0) / SPAN * TS, (N1 - n) / SPAN * TS], ppm = TS / SPAN;
+  const stroke = (pts, w, col, dash) => { ctx.beginPath(); pts.forEach((p, i) => { const q = P(p[0], p[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.lineJoin = ctx.lineCap = 'round'; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); };
+  // 道（大手道・古道、尾根道）
+  stroke(PATH.ote.slice(1), Math.max(2, 7 * ppm), 'rgba(176,160,120,.75)');
+  stroke(PATH.kaneko.slice(4), Math.max(1.2, 4 * ppm), 'rgba(160,146,112,.55)');
+  // 城下（根小屋）の家並み
+  for (let i = 0; i < 260; i++) {
+    const e = 980 + hash2(i, 3) * 620, n = -470 + (hash2(i, 5) - .5) * 160 - (e - 980) * .04; const q = P(e, n);
+    ctx.fillStyle = hash2(i, 7) > .5 ? 'rgba(92,80,66,.9)' : 'rgba(120,108,92,.9)'; ctx.fillRect(q[0], q[1], Math.max(1.5, 12 * ppm), Math.max(1.2, 8 * ppm));
+  }
+  // 曲輪の平場（土の色）
+  for (const k of KURUWA) {
+    const q = P(k.e, k.n), R = k.r * ppm * 1.15; const gr = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], R);
+    gr.addColorStop(0, 'rgba(170,150,108,.9)'); gr.addColorStop(.75, 'rgba(150,134,98,.6)'); gr.addColorStop(1, 'rgba(120,110,80,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q[0], q[1], R, 0, Math.PI * 2); ctx.fill();
+  }
+  // 河川
+  for (const rv of RIVERS) { const w = rv.name === '城山川' ? 9 : 22; stroke(rv.pts, Math.max(1.5, (w + 8) * ppm), 'rgba(130,128,104,.7)'); stroke(rv.pts, Math.max(1, w * ppm), 'rgba(64,88,94,.95)'); }
+  return cv;
+}
+
+/* 霧の層（谷を満たす朝霧） */
+function buildMist() {
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const ctx = cv.getContext('2d'), img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    let v = 0, a = .5, f = 4, nn = 0; for (let o = 0; o < 5; o++) { v += a * vnoise(x / S * f, y / S * f, f); nn += a; a *= .5; f *= 2; } v /= nn;
+    const al = smoothstep(.32, .78, v); const i = (y * S + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = al * 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3);
+  const ac = document.createElement('canvas'); ac.width = ac.height = 128; const a2 = ac.getContext('2d'); const g = a2.createRadialGradient(64, 64, 20, 64, 64, 64);
+  g.addColorStop(0, '#fff'); g.addColorStop(.7, '#bbb'); g.addColorStop(1, '#000'); a2.fillStyle = g; a2.fillRect(0, 0, 128, 128);
+  const amask = new THREE.CanvasTexture(ac);
+  [[236, 0], [262, .33], [292, .66]].forEach(([h, off], i) => {
+    const t2 = tex.clone(); t2.needsUpdate = true; t2.offset.set(off, off * .7);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t2, alphaMap: amask, transparent: true, depthWrite: false, opacity: .5 }));
+    m.position.set(30, yOf(h), 0); m.renderOrder = 3 + i; scene.add(m); mistLayers.push(m);
+  });
+}
+
+/* 河川のリボン（城山川は終盤に赤く：伝承の表現） */
+function ribbonGeo(path, hw, lift, sampleMax) {
+  const P = path.p, pos = [], aS = [], aV = [], idx = [];
+  for (let k = 0; k < P.length; k++) {
+    const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    const nx = -dz, nz = dx, x = P[k][0], z = P[k][1];
+    let y = ground(x, z); if (sampleMax) y = Math.max(y, ground(x + nx * hw, z + nz * hw), ground(x - nx * hw, z - nz * hw), ground(x + nx * hw * .5, z + nz * hw * .5), ground(x - nx * hw * .5, z - nz * hw * .5));
+    y += lift;
+    pos.push(x + nx * hw, y, z + nz * hw, x - nx * hw, y, z - nz * hw); aS.push(k * path.step, k * path.step); aV.push(1, -1);
+    if (k < P.length - 1) { const o = k * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(aS, 1)); g.setAttribute('aV', new THREE.Float32BufferAttribute(aV, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function buildRivers() {
+  for (const rv of RIVERS) {
+    const p = new Path(rv.pts.map(q => [q[0], q[1]]), 3, 2);
+    const m = new THREE.Mesh(ribbonGeo(p, rv.name === '城山川' ? .7 : 1.3, .25, false), new THREE.MeshLambertMaterial({ color: 0x5d7f8c, transparent: true, opacity: .9, depthWrite: false }));
+    m.userData.name = rv.name; m.renderOrder = 1; scene.add(m); riverMeshes.push(m);
+  }
+}
+
+/* 進軍矢印：地形に沿って伸びる半透明の太い矢印（シェーダで矢じりを描画） */
+function buildArrows() {
+  for (const a of ARROWS) {
+    const path = new Path(PATH[a.path], 1, 2); const hw = a.hw * 1.8;
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      uniforms: { uProg: { value: 0 }, uHead: { value: a.hw * 3.2 }, uBody: { value: 1 / 1.8 }, uColor: { value: new THREE.Color(a.color) }, uOp: { value: 0 }, uTime: { value: 0 } },
+      vertexShader: `attribute float aS;attribute float aV;varying float vS;varying float vV;void main(){vS=aS;vV=aV;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying float vS;varying float vV;uniform float uProg,uHead,uBody,uOp,uTime;uniform vec3 uColor;
+      void main(){ if(vS>uProg) discard; float hd=uProg-vS; float lim=hd<uHead?hd/uHead:uBody; float av=abs(vV); if(av>lim) discard;
+        float a=uOp*(0.55+0.2*sin((vS-uTime*9.)*0.45)); a*=smoothstep(lim,lim-0.12,av); a*=smoothstep(0.,6.,vS);
+        float edge=smoothstep(lim-0.18,lim-0.06,av); vec3 c=mix(uColor,vec3(1.),edge*0.45+(hd<uHead?0.15:0.));
+        gl_FragColor=vec4(c,a);}`,
+    });
+    const m = new THREE.Mesh(ribbonGeo(path, hw, 1.4, true), mat); m.renderOrder = 6; scene.add(m);
+    arrows.push({ def: a, path, mesh: m });
+  }
+}
+
+/* 建物：御主殿（主殿・会所）、曳橋、各曲輪の小屋、城下の家並み */
+function box(w, h, d, color, x, z, y0, ry = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color })); m.position.set(x, (y0 ?? ground(x, z)) + h / 2, z); m.rotation.y = ry; scene.add(m); return m;
+}
+function hut(e, n, w, d, h, ry, burnT) {
+  const x = e / 10, z = -n / 10, y = ground(x, z);
+  const b = box(w, h, d, 0x8a7458, x, z, y, ry);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w, d) * .62, h * .9, 4), new THREE.MeshLambertMaterial({ color: 0x3e3a36 }));
+  roof.position.set(x, y + h + h * .45, z); roof.rotation.y = ry + Math.PI / 4; roof.scale.set(w / Math.max(w, d) * 1.05, 1, d / Math.max(w, d) * 1.05); scene.add(roof);
+  if (burnT) buildings.push({ meshes: [b, roof], t0: burnT, base: [b.material.color.clone(), roof.material.color.clone()] });
+}
+function buildStructures() {
+  hut(548, -362, 4.2, 2.2, .9, .1, 108); hut(585, -386, 2.8, 1.9, .8, .1, 112); hut(530, -390, 1.6, 1.2, .6, .1, 110); // 御主殿：主殿・会所ほか
+  // 曳橋
+  const a = W3(612, -442), b = W3(628, -410), mid = a.clone().add(b).multiplyScalar(.5), len = a.distanceTo(b);
+  const br = new THREE.Mesh(new THREE.BoxGeometry(.55, .18, len), new THREE.MeshLambertMaterial({ color: 0x6b5236 }));
+  br.position.set(mid.x, Math.max(a.y, b.y) + .5, mid.z); br.lookAt(b.x, br.position.y, b.z); scene.add(br);
+  // 要害部の小屋・櫓
+  hut(0, 0, 1.6, 1.6, 1.2, .3, 165); hut(55, -15, 1.2, .9, .7, .2, 162); hut(100, -55, 2, 1.2, .7, .5, 160); hut(-110, 70, 1.8, 1.2, .7, .1, 150);
+  hut(520, -130, 1.4, 1, .6, .4, 145); hut(230, -65, 1, .8, .55, .4); hut(-480, -20, 1.5, 1.2, .8, 0); hut(960, -340, 1.8, 1.2, .7, .2, 94); hut(720, -340, 1.4, 1, .6, .2);
+  // 城下（根小屋）
+  const N = IS_MOBILE ? 60 : 110, geo = new THREE.BoxGeometry(1, .55, .75); geo.translate(0, .275, 0);
+  town = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0x7d6a54 }), N); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    const e = 990 + hash2(i, 11) * 600, side = hash2(i, 13) > .5 ? 1 : -1, n = -470 - (e - 990) * .05 + side * (22 + hash2(i, 17) * 55);
+    const p = W3(e, n); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), .1 + (hash2(i, 19) - .5) * .4); const sc = .8 + hash2(i, 23) * .7; s.set(sc, sc, sc);
+    m4.compose(p, q, s); town.setMatrixAt(i, m4);
+  }
+  scene.add(town);
+  // 火の明かり
+  for (const f of [FIRES[3], FIRES[8]]) { const L = new THREE.PointLight(0xff7a30, 0, 70, 0); L.position.copy(W3(f.e, f.n, 6)); scene.add(L); fireLights.push({ L, f }); }
+}
+
+/* ============================== 兵（インスタンシング） ============================== */
+function mergeBoxes(parts) {
+  const pos = [], nor = [];
+  for (const [w, h, d, x, y, z] of parts) { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
+}
+const SOLDIER_GEO = mergeBoxes([[.26, .46, .2, 0, .23, 0], [.17, .17, .17, 0, .55, 0], [.035, .95, .035, .14, .47, 0]]);
+const BANNER_GEO = mergeBoxes([[.04, 1.5, .04, 0, .75, 0], [.03, .55, .32, 0, 1.2, .17]]);
+const SC = IS_MOBILE ? 1.7 : 1.5;
+const units = [];
+function buildUnits() {
+  const counts = { red: 0, blue: 0 }, bcounts = { red: 0, blue: 0 };
+  for (const d of UNITS) {
+    const u = Object.assign({}, d);
+    u.n = Math.max(12, Math.round(d.n * (IS_MOBILE ? .6 : 1)));
+    u.path = d.path ? new Path(PATH[d.path], 1, 2) : new Path([d.at, [d.at[0] + 2, d.at[1]]], 1, 0);
+    u.frac = d.frac || [[0, 0]]; u.blob = d.blob || [[0, 1]]; u.alive = d.alive || [[0, 1]]; u.show = d.show ?? 0;
+    u.W = d.W || 4; u.sp = d.sp || .9; u.R = d.R || Math.sqrt(u.n) * u.sp * .6;
+    u.off = counts[u.team]; counts[u.team] += u.n; u.nb = Math.ceil(u.n / 12); u.boff = bcounts[u.team]; bcounts[u.team] += u.nb;
+    u.r1 = new Float32Array(u.n); u.r2 = new Float32Array(u.n); u.r3 = new Float32Array(u.n); for (let i = 0; i < u.n; i++) { u.r1[i] = Math.random(); u.r2[i] = Math.random(); u.r3[i] = Math.random(); }
+    u.px = new Float32Array(u.n * 3); u.anchor = new THREE.Vector3(); u.vis = new Uint8Array(u.n);
+    units.push(u);
+  }
+  const mk = (team, n, geo, col, emi) => {
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: emi, emissiveIntensity: 1 }), n);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; const c = new THREE.Color();
+    for (let i = 0; i < n; i++) { c.setHex(col).multiplyScalar(.8 + Math.random() * .35); m.setColorAt(i, c); }
+    scene.add(m); return m;
+  };
+  soldiers.red = mk('red', counts.red, SOLDIER_GEO, 0xd8352a, 0x3a0805); soldiers.blue = mk('blue', counts.blue, SOLDIER_GEO, 0x2f6cf0, 0x061538);
+  soldiers.redB = mk('red', bcounts.red, BANNER_GEO, 0xff6a50, 0x401008); soldiers.blueB = mk('blue', bcounts.blue, BANNER_GEO, 0x9cc0ff, 0x0c2050);
+  const c = new THREE.Color(); for (const u of units) if (u.civ) for (let i = 0; i < u.n; i++) { c.setHex(i % 3 ? 0xe0a090 : 0xd8352a).multiplyScalar(.85 + Math.random() * .2); soldiers.red.setColorAt(u.off + i, c); }
+}
+const _o = { x: 0, z: 0, dx: 0, dz: 1 }, _c = { x: 0, z: 0, dx: 0, dz: 1 };
+function setM(arr, i, c, s, sc, x, y, z) { const o = i * 16; arr[o] = c * sc; arr[o + 1] = 0; arr[o + 2] = -s * sc; arr[o + 3] = 0; arr[o + 4] = 0; arr[o + 5] = sc; arr[o + 6] = 0; arr[o + 7] = 0; arr[o + 8] = s * sc; arr[o + 9] = 0; arr[o + 10] = c * sc; arr[o + 11] = 0; arr[o + 12] = x; arr[o + 13] = y; arr[o + 14] = z; arr[o + 15] = 1; }
+function zeroM(arr, i) { arr.fill(0, i * 16, i * 16 + 16); }
+function updateUnits(t, clock) {
+  for (const u of units) {
+    const A = soldiers[u.team].instanceMatrix.array, B = soldiers[u.team + 'B'].instanceMatrix.array;
+    const vis = t >= u.show, frac = KF(u.frac, t), blob = KF(u.blob, t), alive = KF(u.alive, t);
+    const moving = Math.abs(KF(u.frac, t + .4) - frac) > 1e-4 || (blob > .05 && blob < .95 && Math.abs(KF(u.blob, t + .4) - blob) > 1e-3);
+    const head = frac * u.path.len, nAlive = Math.round(u.n * alive);
+    u.path.at(Math.max(0, head - u.R * .5), _c);
+    u.anchor.set(lerp(u.path.at(head, _o).x, _c.x, blob), 0, lerp(_o.z, _c.z, blob)); u.anchor.y = ground(u.anchor.x, u.anchor.z) + 1.2;
+    u.alivePct = alive; u.visible = vis;
+    for (let i = 0; i < u.n; i++) {
+      const gi = u.off + i;
+      if (!vis || i >= nAlive) { zeroM(A, gi); u.vis[i] = 0; continue; }
+      const r = Math.floor(i / u.W), cidx = i % u.W;
+      let cd = head - r * u.sp * 1.15 - u.r1[i] * .4, lat = (cidx - (u.W - 1) / 2) * u.sp + (u.r2[i] - .5) * .3;
+      if (cd < 0) { lat += (u.r2[i] - .5) * Math.min(-cd, 30) * .9; cd = u.r3[i] * 4; }
+      u.path.at(cd, _o);
+      let x = _o.x - _o.dz * lat, z = _o.z + _o.dx * lat; const fx = _o.dx, fz = _o.dz;
+      if (blob > 0) {
+        const rr = u.R * Math.sqrt(u.r1[i]), an = u.r2[i] * Math.PI * 2, ox = Math.cos(an) * rr * 1.25, oz = Math.sin(an) * rr * .8;
+        const bx = _c.x + _c.dx * ox - _c.dz * oz, bz = _c.z + _c.dz * ox + _c.dx * oz; x = lerp(x, bx, blob); z = lerp(z, bz, blob);
+      }
+      let y = ground(x, z); if (moving) y += Math.abs(Math.sin(clock * 9 + i)) * .12;
+      const ang = Math.atan2(fx, fz) + (u.r3[i] - .5) * .5;
+      setM(A, gi, Math.cos(ang), Math.sin(ang), SC, x, y, z); u.px[i * 3] = x; u.px[i * 3 + 1] = y; u.px[i * 3 + 2] = z; u.vis[i] = 1;
+    }
+    for (let j = 0; j < u.nb; j++) {
+      const i = Math.min(u.n - 1, j * 12 + 3), gi = u.boff + j;
+      if (!u.vis[i]) { zeroM(B, gi); continue; }
+      setM(B, gi, 1, 0, SC, u.px[i * 3] + .15, u.px[i * 3 + 1], u.px[i * 3 + 2]);
+    }
+  }
+  for (const k of ['red', 'blue', 'redB', 'blueB']) soldiers[k].instanceMatrix.needsUpdate = true;
+}
+
+/* ============================== パーティクル（銃煙・火・黒煙） ============================== */
+class Pool {
+  constructor(max, additive) {
+    this.max = max; this.n = 0;
+    this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 4); this.size = new Float32Array(max);
+    this.vel = new Float32Array(max * 3); this.life = new Float32Array(max); this.ml = new Float32Array(max); this.grow = new Float32Array(max); this.ba = new Float32Array(max); this.kind = new Uint8Array(max);
+    const g = new THREE.BufferGeometry();
+    this.aP = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage); this.aC = new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage); this.aS = new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', this.aP); g.setAttribute('aColor', this.aC); g.setAttribute('aSize', this.aS); g.setDrawRange(0, 0);
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      uniforms: { uScale: { value: 600 }, uLight: { value: 1 } },
+      vertexShader: `attribute float aSize;attribute vec4 aColor;varying vec4 vC;uniform float uScale;void main(){vC=aColor;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uScale/-mv.z,1.,180.);}`,
+      fragmentShader: `varying vec4 vC;uniform float uLight;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);a*=a;float al=vC.a*a;if(al<.003)discard;gl_FragColor=vec4(vC.rgb*uLight,al);}`,
+    });
+    this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 8; scene.add(this.pts);
+  }
+  spawn(x, y, z, vx, vy, vz, life, size, grow, r, g, b, a, kind = 0) {
+    if (this.n >= this.max) return; const i = this.n++;
+    this.pos.set([x, y, z], i * 3); this.vel.set([vx, vy, vz], i * 3); this.life[i] = this.ml[i] = life; this.size[i] = size; this.grow[i] = grow; this.col.set([r, g, b, 0], i * 4); this.ba[i] = a; this.kind[i] = kind;
+  }
+  update(dt) {
+    let i = 0;
+    while (i < this.n) {
+      this.life[i] -= dt;
+      if (this.life[i] <= 0) { // 末尾と入れ替え
+        const j = --this.n; if (i !== j) { this.pos.copyWithin(i * 3, j * 3, j * 3 + 3); this.vel.copyWithin(i * 3, j * 3, j * 3 + 3); this.col.copyWithin(i * 4, j * 4, j * 4 + 4); this.size[i] = this.size[j]; this.life[i] = this.life[j]; this.ml[i] = this.ml[j]; this.grow[i] = this.grow[j]; this.ba[i] = this.ba[j]; this.kind[i] = this.kind[j]; }
+        continue;
+      }
+      const o = i * 3; this.pos[o] += this.vel[o] * dt; this.pos[o + 1] += this.vel[o + 1] * dt; this.pos[o + 2] += this.vel[o + 2] * dt;
+      this.vel[o] += .5 * dt; this.vel[o + 2] -= .2 * dt; // 風
+      this.size[i] += this.grow[i] * dt;
+      const f = 1 - this.life[i] / this.ml[i];
+      let a = this.ba[i] * smoothstep(0, .08, f) * (1 - f);
+      if (this.kind[i] === 1) { this.col[i * 4] = 1; this.col[i * 4 + 1] = .62 * (1 - f) + .18; this.col[i * 4 + 2] = .22 * (1 - f); }
+      this.col[i * 4 + 3] = a; i++;
+    }
+    this.pts.geometry.setDrawRange(0, this.n); this.aP.needsUpdate = this.aC.needsUpdate = this.aS.needsUpdate = true;
+  }
+  clear() { this.n = 0; this.pts.geometry.setDrawRange(0, 0); }
+}
+let smokePool, firePool;
+const RATE = IS_MOBILE ? .55 : 1;
+function emit(t, dt) {
+  if (dt <= 0) return;
+  for (const s of SMOKE) {
+    if (t < s.t0 || t > s.t1) continue;
+    const k = smoothstep(s.t0, s.t0 + 2, t) * smoothstep(s.t1, s.t1 - 2, t); let n = s.r * RATE * k * dt; 
+    while (n > 0) {
+      if (Math.random() < n) {
+        const a = Math.random() * 6.283, rr = Math.random() * 7, x = s.e / 10 + Math.cos(a) * rr, z = -s.n / 10 + Math.sin(a) * rr, y = ground(x, z) + .8;
+        smokePool.spawn(x, y, z, (Math.random() - .5) * .8, .5 + Math.random() * .7, (Math.random() - .5) * .8, 3 + Math.random() * 2.5, 1.6 + Math.random(), 1.6, .86, .85, .8, .42);
+        if (Math.random() < .7) firePool.spawn(x, y + .3, z, 0, 0, 0, .09 + Math.random() * .08, 1.5 + Math.random() * 1.2, 0, 1, .85, .45, 1);
+      }
+      n -= 1;
+    }
+  }
+  for (const f of FIRES) {
+    const L = fireLevel(f, t); if (L <= 0) continue;
+    let n = 16 * f.s * L * RATE * dt;
+    while (n > 0) {
+      if (Math.random() < n) {
+        const x = f.e / 10 + (Math.random() - .5) * 3.2 * f.s, z = -f.n / 10 + (Math.random() - .5) * 3.2 * f.s, y = ground(x, z) + .4;
+        firePool.spawn(x, y, z, (Math.random() - .5) * .4, 2.2 + Math.random() * 2.2, (Math.random() - .5) * .4, .6 + Math.random() * .6, (1.6 + Math.random() * 1.4) * Math.sqrt(f.s), -.8, 1, .6, .2, .9, 1);
+      }
+      n -= 1;
+    }
+    let m = 2.6 * f.s * L * RATE * dt;
+    while (m > 0) {
+      if (Math.random() < m) {
+        const x = f.e / 10 + (Math.random() - .5) * 2.5 * f.s, z = -f.n / 10 + (Math.random() - .5) * 2.5 * f.s, y = ground(x, z) + 2;
+        smokePool.spawn(x, y, z, (Math.random() - .5) * .5, 2.6 + Math.random() * 1.6, (Math.random() - .5) * .5, 7 + Math.random() * 3, 3 * Math.sqrt(f.s), 2.4, .16, .14, .13, .5);
+      }
+      m -= 1;
+    }
+  }
+}
+
+/* ============================== ラベル ============================== */
+const labelRoot = $('#labels'), labels = [];
+function addLabel(cls, html, getPos, getOp) { const el = document.createElement('div'); el.className = 'lbl ' + cls; el.innerHTML = html; labelRoot.appendChild(el); const L = { el, getPos, getOp, op: -1, x: 0, y: 0 }; labels.push(L); return L; }
+function winOp(ws, t) { let o = 0; for (const [a, b] of ws) o = Math.max(o, smoothstep(a, a + .8, t) * smoothstep(b, b - .8, t)); return o; }
+function buildLabels() {
+  for (const p of PLACES) { const v = W3(p.e, p.n, .6); addLabel('place ' + (p.c || ''), `<span>${p.nm}</span>`, () => v, t => winOp(p.w, t)); }
+  for (const u of units) {
+    const L = addLabel('unit ' + u.team, `<div class="plate"><div class="nm"><i></i>${u.name}</div><div class="sb">${u.sub}</div><div class="ft" style="display:none"></div></div>`, () => u.anchor, t => {
+      if (t > 196.5 || !u.visible) return 0;
+      if (u.team === 'blue') return smoothstep(u.show + 2, u.show + 4, t) * (t < 186 ? 1 : smoothstep(194, 186, t));
+      const deadT = u.alive[u.alive.length - 1][0]; return t < deadT + 6 ? 1 : smoothstep(deadT + 10, deadT + 6, t);
+    });
+    L.u = u; L.ft = L.el.querySelector('.ft'); L.ftOn = false;
+  }
+}
+const _v = new THREE.Vector3();
+const PRI = { '横地監物': 9, '前田利家': 8, '上杉景勝': 8, '中山勘解由家範': 6, '狩野一庵': 6, '真田昌幸': 5, '御主殿の人々': 5, '金子家重': 4, '近藤出羽守': 4, '前田勢': 3, '上杉勢': 3 };
+const _placed = [], _cand = [];
+const overlaps = a => { for (const b of _placed) if (a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t) return true; return false; };
+let _chW = 0, _chF = 0;
+if (document.fonts) document.fonts.ready.then(() => { for (const L of labels) L.pw = 0; _chF = 0; });
+function updateLabels(t) {
+  const w = innerWidth, h = innerHeight;
+  if (--_chF <= 0) { _chW = ui.chapter.offsetWidth; _chF = 30; }
+  const rightRes = (t > 6.3 && t < 196.5) ? (_chW + 34) : 12;
+  _cand.length = 0;
+  for (const L of labels) {
+    let op = L.getOp(t);
+    if (L.u) {
+      const u = L.u, dead = u.fate && u.alivePct < .02 && t >= u.alive[1]?.[0];
+      const on = !!(dead || (u.name === '横地監物' && t > 158));
+      if (on !== L.ftOn) { L.ftOn = on; L.ft.style.display = on ? 'block' : 'none'; L.ft.textContent = u.name === '横地監物' && t > 158 ? '城を出て檜原方面へ（諸説）' : '― ' + u.fate; L.pw = 0; }
+      if (u.name === '横地監物' && t > 186) op = 0;
+    }
+    if (op > .01) {
+      _v.copy(L.getPos()).project(camera);
+      if (_v.z > 1 || _v.x < -1.15 || _v.x > 1.15 || _v.y < -1.15 || _v.y > 1.15) op = 0;
+      else { const x = (_v.x + 1) / 2 * w, y = (1 - _v.y) / 2 * h; if (Math.abs(x - L.x) > .3 || Math.abs(y - L.y) > .3) { L.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; L.x = x; L.y = y; } }
+    }
+    if (L.u) { L.baseOp = op; if (op > .01) _cand.push(L); else L.tLift = 0; continue; }
+    if (Math.abs(op - L.op) > .01) { L.el.style.opacity = op.toFixed(2); L.op = op; }
+  }
+  /* 重なり回避：優先度の高い順に配置。重なる場合は上へ段をずらし、置けなければ薄く */
+  _cand.sort((a, b) => (PRI[b.u.name] || 0) - (PRI[a.u.name] || 0));
+  _placed.length = 0;
+  for (const L of _cand) {
+    if (!L.pw) { const p = L.el.firstElementChild; L.pw = p.offsetWidth; L.ph = p.offsetHeight; }
+    const pw = L.pw, ph = L.ph;
+    let dx = 0; const l0 = L.x - pw / 2, r0 = L.x + pw / 2;
+    if (l0 < 8) dx = 8 - l0; else if (r0 > w - rightRes) dx = (w - rightRes) - r0;
+    dx = Math.max(dx, 8 - l0);
+    const rect = s => ({ l: L.x + dx - pw / 2 - 3, r: L.x + dx + pw / 2 + 3, b: L.y - 22 - s + 2, t: L.y - 22 - s - ph - 2 });
+    const step = ph + 4, tries = [L.tLift || 0, 0, step, 2 * step, 3 * step];
+    let lift = -1, R;
+    for (const s of tries) { R = rect(s); if (R.t > 4 && !overlaps(R)) { lift = s; break; } }
+    let op = L.baseOp;
+    if (lift < 0) { lift = L.tLift || 0; R = rect(lift); op *= .18; } else _placed.push(R);
+    L.tLift = lift;
+    L.lift = L.lift == null ? lift : L.lift + (lift - L.lift) * .18;
+    if (Math.abs(L.lift - (L.cl ?? -99)) > .4 || Math.abs(dx - (L.cdx ?? -99)) > .4) { L.el.style.setProperty('--lift', L.lift.toFixed(1) + 'px'); L.el.style.setProperty('--dx', dx.toFixed(1) + 'px'); L.cl = L.lift; L.cdx = dx; }
+    if (Math.abs(op - L.op) > .01) { L.el.style.opacity = op.toFixed(2); L.op = op; }
+  }
+  for (const L of labels) if (L.u && !(L.baseOp > .01) && L.op !== 0 && Math.abs(L.op) > .01) { L.el.style.opacity = '0'; L.op = 0; }
+}
+
+/* ============================== カメラ ============================== */
+const cr = (p0, p1, p2, p3, u) => .5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+const camTarget = new THREE.Vector3();
+let camAz = 0;
+function updateCamera(t) {
+  let i = 0; while (i < CAM.length - 2 && t >= CAM[i + 1][0]) i++;
+  const k0 = CAM[Math.max(0, i - 1)], k1 = CAM[i], k2 = CAM[i + 1], k3 = CAM[Math.min(CAM.length - 1, i + 2)];
+  let u = clamp((t - k1[0]) / (k2[0] - k1[0]), 0, 1); u = u * u * (3 - 2 * u) * .5 + u * .5;
+  const v = j => cr(k0[j], k1[j], k2[j], k3[j], u);
+  const e = v(1), n = v(2), dist = v(3), az = (v(4) + Math.sin(t * .11) * 2) * Math.PI / 180, el = (v(5) + Math.sin(t * .07) * 1) * Math.PI / 180;
+  camTarget.set(e / 10, yOf(heightAtM(e, n)) + 2, -n / 10);
+  camera.position.set(camTarget.x + dist * Math.cos(el) * Math.sin(az), camTarget.y + dist * Math.sin(el), camTarget.z + dist * Math.cos(el) * Math.cos(az));
+  const gy = ground(camera.position.x, camera.position.z) + 10; if (camera.position.y < gy) camera.position.y = gy;
+  camera.lookAt(camTarget); camAz = az;
+}
+
+/* ============================== UI ============================== */
+const ui = { play: $('#play'), seek: $('#seek'), fill: $('#fill'), time: $('#time'), speed: $('#speed'), chaps: $('#chaps'), controls: $('#controls'), subText: $('#subText'), subNote: $('#subNote'), chapter: $('#chapter'), chNum: $('#chNum'), chTtl: $('#chTtl'), phase: $('#phase'), forces: $('#forces'), barR: $('#barR'), barB: $('#barB'), card: $('#card'), end: $('#endcard'), needle: $('#needle') };
+let t = 0, playing = true, speed = 1, lastChapter = -1, lastSub = -1, lastPhase = '', idleTimer = 0;
+const SPEEDS = [.5, 1, 1.5, 2, 4];
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const tagify = s => s.replace(/【伝承】/g, '<span class="tag">伝承</span>').replace(/【一説】/g, '<span class="tag alt">一説</span>');
+CHAPTERS.forEach((c, i) => {
+  const b = document.createElement('button'); b.textContent = KANJI[i]; b.title = `${c.num}　${c.ttl}`; b.setAttribute('aria-label', `${c.num} ${c.ttl}へ移動`); b.onclick = () => seekTo(c.t); ui.chaps.appendChild(b);
+  const tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = `calc(${c.t / T_END * 100}% )`; if (i) $('#seekWrap').appendChild(tk);
+});
+function setPlaying(p) { playing = p; ui.play.textContent = p ? '❚❚' : '▶'; if (p && t >= T_END - .05) seekTo(0); poke(); }
+ui.play.onclick = () => setPlaying(!playing);
+ui.speed.onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; ui.speed.textContent = speed + '×'; };
+ui.seek.oninput = () => seekTo(+ui.seek.value);
+$('#srcBtn').onclick = () => { $('#sources').classList.add('on'); wasPlaying = playing; setPlaying(false); };
+let wasPlaying = true;
+$('#srcClose').onclick = () => { $('#sources').classList.remove('on'); setPlaying(wasPlaying); };
+$('#sources').onclick = e => { if (e.target.id === 'sources') $('#srcClose').onclick(); };
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); } if (e.key === 'ArrowRight') seekTo(t + 5); if (e.key === 'ArrowLeft') seekTo(t - 5); });
+function poke() { ui.controls.classList.remove('hide'); clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (playing) ui.controls.classList.add('hide'); }, 3500); }
+['pointermove', 'pointerdown', 'touchstart'].forEach(ev => addEventListener(ev, poke, { passive: true }));
+function seekTo(nt) {
+  if (!smokePool) return;
+  t = clamp(nt, 0, T_END); smokePool.clear(); firePool.clear();
+  for (let k = 0; k < 25; k++) { const tt = t - 2.5 + k * .1; emit(tt, .1); smokePool.update(.1); firePool.update(.1); } // 煙を事前に立ち上げる
+  lastSub = -2; poke();
+}
+function updateUI(t) {
+  ui.seek.value = t.toFixed(1); ui.fill.style.width = (t / T_END * 100) + '%'; ui.time.textContent = `${fmt(t)} / ${fmt(T_END)}`;
+  let ci = 0; for (let i = 0; i < CHAPTERS.length; i++) if (t >= CHAPTERS[i].t) ci = i;
+  if (ci !== lastChapter) {
+    lastChapter = ci; ui.chNum.textContent = CHAPTERS[ci].num; ui.chTtl.textContent = CHAPTERS[ci].ttl;
+    ui.chapter.classList.remove('anim'); void ui.chapter.offsetWidth; ui.chapter.classList.add('anim');
+    [...ui.chaps.children].forEach((b, i) => b.classList.toggle('on', i === ci));
+  }
+  ui.chapter.style.opacity = (t < 6.3 || t > 196.5) ? 0 : 1;
+  let si = -1; for (let i = 0; i < SUBS.length; i++) if (t >= SUBS[i].t) si = i;
+  if (t > 196.5) si = SUBS.length - 1;
+  if (si !== lastSub) {
+    lastSub = si; ui.subText.classList.add('out'); ui.subNote.style.opacity = 0;
+    const s = SUBS[si];
+    setTimeout(() => { ui.subText.innerHTML = s ? tagify(s.s) : ''; ui.subNote.innerHTML = s && s.n ? tagify(s.n) : ''; ui.subText.classList.remove('out'); ui.subNote.style.opacity = 1; }, 260);
+  }
+  let ph = PHASES[0][1]; for (const p of PHASES) if (t >= p[0]) ph = p[1];
+  if (ph !== lastPhase) { lastPhase = ph; ui.phase.textContent = ph; }
+  ui.forces.style.opacity = (t > 29 && t < 69) ? 1 : 0;
+  ui.barR.style.width = t > 29 ? '24px' : '0'; ui.barB.style.width = t > 45.5 ? '120px' : '0';
+  ui.card.style.opacity = (smoothstep(.2, 1.4, t) * smoothstep(6.4, 5.2, t)).toFixed(3);
+  ui.end.style.opacity = smoothstep(197.2, 199.2, t).toFixed(3);
+  ui.needle.style.transform = `rotate(${(camAz * 180 / Math.PI).toFixed(1)}deg)`;
+  $('#hud').style.opacity = (t > 196.5 ? 0 : 1);
+}
+
+/* ============================== 毎フレーム ============================== */
+function updateWorld(t, simDt, clock) {
+  const env = envAt(t);
+  skyMat.uniforms.uTop.value.copy(env.skyTop); skyMat.uniforms.uHor.value.copy(env.skyHor); skyMat.uniforms.uSunCol.value.copy(env.dirC);
+  const sd = new THREE.Vector3(...env.sun).normalize(); skyMat.uniforms.uSunDir.value.set(sd.x, sd.y, -sd.z);
+  scene.fog.color.copy(env.fog); scene.fog.density = env.fogD;
+  hemi.intensity = env.hemiI; hemi.color.copy(env.hemiC); sun.intensity = env.dirI; sun.color.copy(env.dirC);
+  sun.position.set(camTarget.x + sd.x * 200, camTarget.y + sd.y * 200, camTarget.z - sd.z * 200); sun.target.position.copy(camTarget);
+  sky.position.copy(camera.position);
+  mistLayers.forEach((m, i) => {
+    m.material.opacity = env.mistOp * (i === 0 ? 1 : i === 1 ? .75 : .5); m.material.color.copy(env.mistC); m.visible = m.material.opacity > .01;
+    m.material.map.offset.x = (i * .33 + t * .0016 * (i + 1)) % 1; m.material.map.offset.y = (i * .21 + t * .0009) % 1;
+  });
+  const light = clamp(env.hemiI * .42 + env.dirI * .22, .38, 1.1); smokePool.mat.uniforms.uLight.value = light;
+  // 城山川（伝承：赤く染まる）
+  const red = smoothstep(181, 186, t);
+  for (const m of riverMeshes) if (m.userData.name === '城山川') m.material.color.setHex(0x5d7f8c).lerp(_ca.setHex(0x8a1c14), red * .85);
+  // 建物の焼失
+  for (const b of buildings) { const k = smoothstep(b.t0 + 3, b.t0 + 16, t); b.meshes.forEach((m, i) => m.material.color.copy(b.base[i]).lerp(_ca.setHex(0x1c1712), k)); }
+  town.material.color.setHex(0x7d6a54).lerp(_ca.setHex(0x2a221b), smoothstep(88, 104, t));
+  for (const { L, f } of fireLights) L.intensity = fireLevel(f, t) * (5 + 2.5 * Math.sin(clock * 23) * Math.sin(clock * 7.3));
+  for (const a of arrows) { const len = a.path.len; a.mesh.material.uniforms.uProg.value = KF(a.def.prog, t) * len; a.mesh.material.uniforms.uOp.value = KF(a.def.op, t) * (t > 196 ? smoothstep(199, 196, t) : 1); a.mesh.material.uniforms.uTime.value = clock; a.mesh.visible = a.mesh.material.uniforms.uOp.value > .005; }
+  updateUnits(t, clock);
+  emit(t, simDt); smokePool.update(simDt); firePool.update(simDt);
+}
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  const sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); smokePool.mat.uniforms.uScale.value = firePool.mat.uniforms.uScale.value = sc;
+}
+let last = performance.now(), clock = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  let simDt = 0;
+  if (playing) { t += dt * speed; simDt = dt * speed; if (t >= T_END) { t = T_END; setPlaying(false); ui.controls.classList.remove('hide'); } clock += dt * speed; }
+  updateCamera(t); updateWorld(t, simDt, clock); updateLabels(t); updateUI(t);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+/* ============================== 起動 ============================== */
+setTimeout(() => {
+  buildHeights(); buildTerrain(); buildMist(); buildRivers(); buildArrows(); buildStructures(); buildUnits();
+  smokePool = new Pool(IS_MOBILE ? 800 : 1600, false); firePool = new Pool(IS_MOBILE ? 600 : 1200, true);
+  buildLabels(); resize(); addEventListener('resize', resize);
+  $('#loading').classList.add('done'); poke();
+  last = performance.now(); requestAnimationFrame(frame);
+}, 60);
+</script>
+</body>
+</html>
